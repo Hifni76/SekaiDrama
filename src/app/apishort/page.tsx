@@ -1,48 +1,54 @@
 export const revalidate = 3600; // Cache 1 jam agar hemat kuota API
 
-interface Lk21Item {
+const TABS = [
+  { id: "drakor-ongoing", name: "DrakorID Ongoing", path: "/api/drakorid/ongoing?page=1" },
+  { id: "drakor-trending", name: "DrakorID Trending", path: "/api/drakorid/trending" },
+  { id: "filmbox-trending", name: "Filmbox Trending", path: "/api/filmbox/trending?page=0" },
+  { id: "filmbox-home", name: "Filmbox Home", path: "/api/filmbox/home" },
+];
+
+interface IndocastItem {
   id?: string | number;
   slug?: string;
+  subjectId?: string | number;
   title?: string;
   name?: string;
   poster?: string;
   image?: string;
   cover?: string;
+  thumbnail?: string;
   rating?: string | number;
+  episode?: string | number;
+  status?: string;
   quality?: string;
-  type?: string;
   year?: string | number;
-  url?: string;
 }
 
-export default async function IndocastLk21Page({
+export default async function IndocastPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ tab?: string }>;
 }) {
-  const { page } = await searchParams;
-  const currentPage = Number(page) > 0 ? Number(page) : 1;
+  const { tab } = await searchParams;
+  const activeTab = TABS.find((t) => t.id === tab) || TABS[0];
 
   const apiKey =
     process.env.INDOCAST_API_KEY || process.env.NEXT_PUBLIC_INDOCAST_API_KEY;
 
-  let items: Lk21Item[] = [];
+  let items: IndocastItem[] = [];
   let rawSample: any = null;
   let error = "";
 
   if (!apiKey) {
-    error = "API Key INDOCAST_API_KEY belum ditambahkan di Environment Variables Vercel.";
+    error = "API Key INDOCAST_API_KEY belum terbaca di server Vercel.";
   } else {
     try {
-      const res = await fetch(
-        `https://indocast.site/api/lk21/home?page=${currentPage}`,
-        {
-          headers: {
-            "x-api-key": apiKey,
-          },
-          next: { revalidate: 3600 },
-        }
-      );
+      const res = await fetch(`https://indocast.site${activeTab.path}`, {
+        headers: {
+          "x-api-key": apiKey,
+        },
+        next: { revalidate: 3600 },
+      });
 
       const text = await res.text();
       if (!res.ok) {
@@ -55,8 +61,12 @@ export default async function IndocastLk21Page({
           ? json.data
           : Array.isArray(json?.data?.items)
           ? json.data.items
-          : Array.isArray(json?.data?.movies)
-          ? json.data.movies
+          : Array.isArray(json?.data?.list)
+          ? json.data.list
+          : Array.isArray(json?.data?.dramas)
+          ? json.data.dramas
+          : Array.isArray(json?.data?.subjectList)
+          ? json.data.subjectList
           : Array.isArray(json?.results)
           ? json.results
           : [];
@@ -73,30 +83,40 @@ export default async function IndocastLk21Page({
 
   return (
     <div className="min-h-screen bg-[#0b0b12] text-white px-4 py-8 pt-24 max-w-7xl mx-auto">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Indocast — LK21</h1>
-          <p className="text-sm text-gray-400">
-            Film &amp; Series terbaru (Halaman {currentPage})
-          </p>
-        </div>
+      <div className="mb-5">
+        <h1 className="text-2xl font-bold">Indocast — DrakorID &amp; Filmbox</h1>
+        <p className="text-sm text-gray-400">
+          Sumber gratis dari Indocast API (cache 1 jam)
+        </p>
+      </div>
 
-        <div className="flex items-center gap-2">
-          {currentPage > 1 && (
+      {/* Tab Pilihan */}
+      <div className="flex flex-wrap gap-2 mb-6">
+        {TABS.map((t) => {
+          const isActive = t.id === activeTab.id;
+          return (
             <a
-              href={`/apishort?page=${currentPage - 1}`}
-              className="px-3.5 py-1.5 rounded-lg bg-white/10 text-xs font-semibold hover:bg-white/20 transition"
+              key={t.id}
+              href={`/apishort?tab=${t.id}`}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition border ${
+                isActive
+                  ? "bg-pink-600 border-pink-500 text-white"
+                  : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/15"
+              }`}
             >
-              ← Sebelumnya
+              {t.name}
             </a>
-          )}
-          <a
-            href={`/apishort?page=${currentPage + 1}`}
-            className="px-3.5 py-1.5 rounded-lg bg-pink-600 text-xs font-semibold hover:bg-pink-700 transition"
-          >
-            Selanjutnya →
-          </a>
-        </div>
+          );
+        })}
+      </div>
+
+      <div className="mb-4">
+        <h2 className="text-lg font-semibold">
+          {activeTab.name}{" "}
+          <span className="text-sm font-normal text-gray-400">
+            ({items.length} judul)
+          </span>
+        </h2>
       </div>
 
       {error && (
@@ -109,12 +129,14 @@ export default async function IndocastLk21Page({
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {items.map((item, idx) => {
             const title = item.title || item.name || `Judul ${idx + 1}`;
-            const poster = item.poster || item.image || item.cover || "";
-            const badge = item.quality || item.type || item.year || "";
+            const poster =
+              item.poster || item.image || item.cover || item.thumbnail || "";
+            const badge =
+              item.episode || item.quality || item.status || item.year || "";
 
             return (
               <div
-                key={`${item.slug || item.id || idx}`}
+                key={`${activeTab.id}-${item.slug || item.id || item.subjectId || idx}`}
                 className="group bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:ring-2 hover:ring-pink-500 transition flex flex-col"
               >
                 <div className="relative aspect-[2/3] bg-white/10 overflow-hidden">
@@ -142,9 +164,9 @@ export default async function IndocastLk21Page({
                 </div>
 
                 <div className="p-3 flex flex-col flex-1">
-                  <h2 className="text-sm font-semibold line-clamp-2 leading-snug">
+                  <h3 className="text-sm font-semibold line-clamp-2 leading-snug">
                     {title}
-                  </h2>
+                  </h3>
                 </div>
               </div>
             );
