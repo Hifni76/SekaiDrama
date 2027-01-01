@@ -92,3 +92,104 @@ export default function DramaPlayer({
 
     if (activeStream.isHls) {
       if (Hls.isSupported()) {
+        hls = new Hls();
+        hls.loadSource(activeStream.playUrl);
+        hls.attachMedia(video);
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = activeStream.playUrl;
+      }
+    } else {
+      video.src = activeStream.playUrl;
+    }
+
+    return () => {
+      if (hls) hls.destroy();
+    };
+  }, [streams, selectedIndex]);
+
+  const handleCopy = async () => {
+    const currentUrl = streams[selectedIndex]?.rawUrl;
+    if (!currentUrl) return;
+    try {
+      await navigator.clipboard.writeText(currentUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert("Gagal menyalin link.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="w-full aspect-video bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-400">
+        Mencari server streaming Sub Indo...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="w-full aspect-video bg-zinc-900 rounded-xl flex items-center justify-center text-red-400 p-4 text-center">
+        {error}
+      </div>
+    );
+  }
+
+  const activeStream = streams[selectedIndex];
+
+  return (
+    <div className="w-full space-y-4">
+      <div className="w-full aspect-video bg-black rounded-xl overflow-hidden shadow-lg">
+        <video
+          ref={videoRef}
+          controls
+          playsInline
+          className="w-full h-full object-contain"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm text-zinc-400 font-medium">Pilih Server:</p>
+        <div className="flex flex-wrap gap-2">
+          {streams.map((stream, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={() => {
+                setSelectedIndex(index);
+                setCopied(false);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                selectedIndex === index
+                  ? "bg-red-600 text-white"
+                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+              }`}
+            >
+              {stream.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {activeStream && (
+        <div className="pt-2 flex flex-wrap gap-2">
+          <a
+            href={activeStream.playUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-medium transition"
+          >
+            Buka Lewat Proxy Worker
+          </a>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition"
+          >
+            {copied ? "Link Disalin!" : "Salin Link Asli (VLC / Player HP)"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
