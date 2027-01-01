@@ -63,7 +63,7 @@ export default function DramaPlayer({
           return {
             name: stream.name || "Server",
             description: stream.description || "",
-            playUrl: `/api/proxy?${params.toString()}`,
+            playUrl: stream.url,
             isHls: String(stream.url).includes(".m3u8"),
           };
         });
