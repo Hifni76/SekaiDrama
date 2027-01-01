@@ -134,4 +134,52 @@ export default function DramaPlayer({
           ref={videoRef}
           controls
           playsInline
-          class
+          className="w-full h-full object-contain"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-sm text-zinc-400 font-medium">Pilih Server:</p>
+        <div className="flex flex-wrap gap-2">
+          {streams.map((stream, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={() => {
+                setSelectedIndex(index);
+                setCopied(false);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                selectedIndex === index
+                  ? "bg-red-600 text-white"
+                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+              }`}
+            >
+              {stream.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {activeStream && (
+        <div className="pt-2 flex flex-wrap gap-2">
+          <a
+            href={activeStream.playUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 rounded-lg bg-zinc-700 hover:bg-zinc-600 text-white text-xs font-medium transition"
+          >
+            Buka Link Video di Tab Baru
+          </a>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium transition"
+          >
+            {copied ? "Link Disalin!" : "Salin Link (Untuk VLC / Player HP)"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
