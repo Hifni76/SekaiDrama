@@ -28,12 +28,15 @@ export default async function ShortMaxDetailPage({
         }),
       ]);
 
-      detail = detailRes.ok ? await detailRes.json() : null;
-      episodes = epsRes.ok ? await epsRes.json() : null;
+      const detailText = await detailRes.text();
+      detail = detailRes.ok
+        ? JSON.parse(detailText)
+        : { status: detailRes.status, error: detailText };
 
-      if (!detail && !episodes) {
-        error = `Gagal memuat data (detail: ${detailRes.status}, alleps: ${epsRes.status})`;
-      }
+      const epsText = await epsRes.text();
+      episodes = epsRes.ok
+        ? JSON.parse(epsText)
+        : { status: epsRes.status, error: epsText };
     } catch (err: any) {
       error = err?.message || "Gagal menghubungi apishort.com";
     }
@@ -72,7 +75,3 @@ export default async function ShortMaxDetailPage({
             {JSON.stringify(detail, null, 2)}
           </pre>
         </div>
-      )}
-    </div>
-  );
-}
