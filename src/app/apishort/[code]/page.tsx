@@ -75,3 +75,7 @@ export default async function ShortMaxDetailPage({
             {JSON.stringify(detail, null, 2)}
           </pre>
         </div>
+      )}
+    </div>
+  );
+}
