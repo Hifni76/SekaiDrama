@@ -1,23 +1,23 @@
-export const dynamic = "force-dynamic";
+export const revalidate = 3600; // Cache 1 jam agar hemat kuota API
 
 const PLATFORMS = [
-  { id: "shortmax", name: "ShortMax" },
-  { id: "blinkdrama", name: "BlinkDrama" },
-  { id: "vibeshort", name: "VibeShort" },
-  { id: "storyreel", name: "StoryReel" },
-  { id: "dramarush", name: "DramaRush" },
-  { id: "dramawave", name: "DramaWave" },
-  { id: "flextv", name: "FlexTV" },
-  { id: "stardusttv", name: "StardustTV" },
-  { id: "dramabite", name: "DramaBite" },
-  { id: "starshort", name: "StarShort" },
-  { id: "microdrama", name: "MicroDrama" },
-  { id: "shortwave", name: "ShortWave" },
-  { id: "cubetv", name: "CubeTV" },
-  { id: "raptdrama", name: "RaptDrama" },
-  { id: "goodshort", name: "GoodShort" },
-  { id: "joyreels", name: "JoyReels" },
-  { id: "vigloo", name: "Vigloo" },
+  { id: "shortmax", name: "ShortMax", path: "api/v1/category/1" },
+  { id: "blinkdrama", name: "BlinkDrama", path: "api/v1/category/1" },
+  { id: "vibeshort", name: "VibeShort", path: "api/v1/category/1" },
+  { id: "storyreel", name: "StoryReel", path: "api/v1/category/1" },
+  { id: "dramarush", name: "DramaRush", path: "api/v1/category/1" },
+  { id: "dramawave", name: "DramaWave", path: "api/v1/popular" },
+  { id: "flextv", name: "FlexTV", path: "api/v1/popular" },
+  { id: "stardusttv", name: "StardustTV", path: "api/v1/popular" },
+  { id: "dramabite", name: "DramaBite", path: "api/v1/popular" },
+  { id: "starshort", name: "StarShort", path: "api/v1/popular" },
+  { id: "microdrama", name: "MicroDrama", path: "api/microdrama/list" },
+  { id: "shortwave", name: "ShortWave", path: "api/v1/popular" },
+  { id: "cubetv", name: "CubeTV", path: "api/v1/popular" },
+  { id: "raptdrama", name: "RaptDrama", path: "api/v1/popular" },
+  { id: "goodshort", name: "GoodShort", path: "api/v1/popular" },
+  { id: "joyreels", name: "JoyReels", path: "api/v1/popular" },
+  { id: "vigloo", name: "Vigloo", path: "api/v1/popular" },
 ];
 
 interface DramaItem {
@@ -43,77 +43,56 @@ export default async function ApiShortAllPlatformsPage({
   searchParams: Promise<{ p?: string }>;
 }) {
   const { p } = await searchParams;
-  const activeId =
-    PLATFORMS.find((item) => item.id === p)?.id || PLATFORMS[0].id;
-  const activeName =
-    PLATFORMS.find((item) => item.id === activeId)?.name || "ShortMax";
+  const activePlatform =
+    PLATFORMS.find((item) => item.id === p) || PLATFORMS[0];
 
   const apiKey =
     process.env.NEXT_PUBLIC_APISHORT_API_KEY || process.env.APISHORT_API_KEY;
 
   let dramas: DramaItem[] = [];
   let error = "";
-  let debugLogs: string[] = [];
 
   if (!apiKey) {
     error = "API Key NEXT_PUBLIC_APISHORT_API_KEY belum terbaca di server.";
   } else {
-    const endpoints = [
-      `https://apishort.com/v1/${activeId}/api/v1/category/1`,
-      `https://apishort.com/v1/${activeId}/api/v1/popular`,
-      `https://apishort.com/v1/${activeId}/api/${activeId}/list`,
-      `https://apishort.com/v1/${activeId}/api/list`,
-    ];
+    const url = `https://apishort.com/v1/${activePlatform.id}/${activePlatform.path}`;
+    try {
+      const res = await fetch(url, {
+        headers: { "X-API-Key": apiKey },
+        next: { revalidate: 3600 }, // Simpan cache selama 1 jam
+      });
 
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url, {
-          headers: { "X-API-Key": apiKey },
-          cache: "no-store",
-        });
-
-        const text = await res.text();
-        if (res.ok) {
-          let json: any = null;
-          try {
-            json = JSON.parse(text);
-          } catch {
-            debugLogs.push(`OK tapi bukan JSON: ${url} -> ${text.slice(0, 120)}`);
-            continue;
-          }
-
-          const list = Array.isArray(json)
-            ? json
-            : Array.isArray(json?.data)
-            ? json.data
-            : Array.isArray(json?.data?.list)
-            ? json.data.list
-            : Array.isArray(json?.data?.items)
-            ? json.data.items
-            : Array.isArray(json?.data?.dramas)
-            ? json.data.dramas
-            : Array.isArray(json?.results)
-            ? json.results
-            : [];
-
-          if (list.length > 0) {
-            dramas = list;
-            break;
-          } else {
-            debugLogs.push(
-              `OK (200) tapi list kosong: ${url} -> keys: ${Object.keys(json || {}).join(", ")} | sample: ${text.slice(0, 180)}`
-            );
-          }
+      const text = await res.text();
+      if (!res.ok) {
+        if (res.status === 429) {
+          error =
+            "Kuota harian APIShort (100 request/hari) sedang habis. Data otomatis muncul lagi setelah reset harian.";
         } else {
-          debugLogs.push(`HTTP ${res.status}: ${url} -> ${text.slice(0, 120)}`);
+          error = `Gagal memuat ${activePlatform.name} (HTTP ${res.status}).`;
         }
-      } catch (err: any) {
-        debugLogs.push(`ERROR: ${url} -> ${err?.message}`);
-      }
-    }
+      } else {
+        const json = JSON.parse(text);
+        const list = Array.isArray(json)
+          ? json
+          : Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(json?.data?.list)
+          ? json.data.list
+          : Array.isArray(json?.data?.items)
+          ? json.data.items
+          : Array.isArray(json?.data?.dramas)
+          ? json.data.dramas
+          : Array.isArray(json?.results)
+          ? json.results
+          : [];
 
-    if (dramas.length === 0) {
-      error = `Belum ada data yang berhasil dimuat untuk ${activeName}.`;
+        dramas = list;
+        if (dramas.length === 0) {
+          error = `Belum ada data untuk ${activePlatform.name}.`;
+        }
+      }
+    } catch (err: any) {
+      error = err?.message || "Gagal menghubungi apishort.com";
     }
   }
 
@@ -122,14 +101,15 @@ export default async function ApiShortAllPlatformsPage({
       <div className="mb-5">
         <h1 className="text-2xl font-bold">Semua Platform APIShort</h1>
         <p className="text-sm text-gray-400">
-          Pilih platform di bawah — semua dalam satu halaman ({PLATFORMS.length}{" "}
-          platform)
+          {PLATFORMS.length} platform dalam satu halaman (hemat kuota &amp;
+          cache 1 jam)
         </p>
       </div>
 
+      {/* Tab Pilihan Semua Platform */}
       <div className="flex flex-wrap gap-2 mb-6">
         {PLATFORMS.map((platform) => {
-          const isActive = platform.id === activeId;
+          const isActive = platform.id === activePlatform.id;
           return (
             <a
               key={platform.id}
@@ -148,7 +128,7 @@ export default async function ApiShortAllPlatformsPage({
 
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold">
-          {activeName}{" "}
+          {activePlatform.name}{" "}
           <span className="text-sm font-normal text-gray-400">
             ({dramas.length} judul)
           </span>
@@ -156,13 +136,8 @@ export default async function ApiShortAllPlatformsPage({
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-500/20 border border-red-500/40 text-sm mb-4 space-y-2">
-          <p className="font-semibold">{error}</p>
-          {debugLogs.length > 0 && (
-            <pre className="text-[11px] bg-black/40 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap break-all">
-              {debugLogs.join("\n\n")}
-            </pre>
-          )}
+        <div className="p-4 rounded-xl bg-red-500/20 border border-red-500/40 text-sm mb-6">
+          {error}
         </div>
       )}
 
@@ -182,7 +157,7 @@ export default async function ApiShortAllPlatformsPage({
 
           return (
             <a
-              key={`${activeId}-${code}-${idx}`}
+              key={`${activePlatform.id}-${code}-${idx}`}
               href={`/apishort/${code}`}
               className="group bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:ring-2 hover:ring-pink-500 transition flex flex-col"
             >
