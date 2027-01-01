@@ -23,12 +23,15 @@ const PLATFORMS = [
 interface DramaItem {
   id?: string | number;
   code?: string | number;
+  bookId?: string | number;
   name?: string;
   title?: string;
   cover?: string;
+  coverWap?: string;
   poster?: string;
   image?: string;
   episodes?: number;
+  chapterCount?: number;
   favorites?: number;
   views?: number;
   tags?: string[];
@@ -55,10 +58,16 @@ export default async function ApiShortAllPlatformsPage({
     error = "API Key NEXT_PUBLIC_APISHORT_API_KEY belum terbaca di server.";
   } else {
     const endpoints = [
+      // Format ShortMax & sejenisnya
       `https://apishort.com/v1/${activeId}/api/v1/category/1`,
       `https://apishort.com/v1/${activeId}/api/v1/popular`,
       `https://apishort.com/v1/${activeId}/api/v1/new`,
       `https://apishort.com/v1/${activeId}/api/v1/hot`,
+      // Format MicroDrama & sejenisnya
+      `https://apishort.com/v1/${activeId}/api/${activeId}/list`,
+      `https://apishort.com/v1/${activeId}/api/${activeId}/popular`,
+      `https://apishort.com/v1/${activeId}/api/${activeId}/home`,
+      `https://apishort.com/v1/${activeId}/api/list`,
     ];
 
     for (const url of endpoints) {
@@ -70,12 +79,16 @@ export default async function ApiShortAllPlatformsPage({
 
         if (res.ok) {
           const json = await res.json();
-          const list = Array.isArray(json?.data)
+          const list = Array.isArray(json)
+            ? json
+            : Array.isArray(json?.data)
             ? json.data
             : Array.isArray(json?.data?.list)
             ? json.data.list
             : Array.isArray(json?.data?.items)
             ? json.data.items
+            : Array.isArray(json?.data?.dramas)
+            ? json.data.dramas
             : Array.isArray(json?.results)
             ? json.results
             : [];
@@ -143,8 +156,10 @@ export default async function ApiShortAllPlatformsPage({
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {dramas.map((drama, idx) => {
           const title = drama.name || drama.title || `Drama ${idx + 1}`;
-          const poster = drama.cover || drama.poster || drama.image || "";
-          const code = drama.code || drama.id || idx;
+          const poster =
+            drama.cover || drama.coverWap || drama.poster || drama.image || "";
+          const code = drama.code || drama.id || drama.bookId || idx;
+          const totalEps = drama.episodes || drama.chapterCount;
           const viewsText = drama.views
             ? `${(drama.views / 1000000).toFixed(1)}M views`
             : "";
@@ -170,9 +185,9 @@ export default async function ApiShortAllPlatformsPage({
                     No Poster
                   </div>
                 )}
-                {drama.episodes ? (
+                {totalEps ? (
                   <span className="absolute top-2 right-2 bg-black/75 text-[11px] font-medium px-2 py-0.5 rounded-full">
-                    {drama.episodes} Eps
+                    {totalEps} Eps
                   </span>
                 ) : null}
               </div>
