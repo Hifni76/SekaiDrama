@@ -1,23 +1,27 @@
 export const revalidate = 3600; // Cache 1 jam agar hemat kuota API
 
 const TABS = [
+  { id: "filmbox-home", name: "Filmbox Home", path: "/api/filmbox/home" },
+  { id: "filmbox-trending", name: "Filmbox Trending", path: "/api/filmbox/trending?page=0" },
   { id: "drakor-ongoing", name: "DrakorID Ongoing", path: "/api/drakorid/ongoing?page=1" },
   { id: "drakor-trending", name: "DrakorID Trending", path: "/api/drakorid/trending" },
-  { id: "filmbox-trending", name: "Filmbox Trending", path: "/api/filmbox/trending?page=0" },
-  { id: "filmbox-home", name: "Filmbox Home", path: "/api/filmbox/home" },
 ];
 
 interface IndocastItem {
+  subjectId?: string | number;
+  detailPath?: string;
   id?: string | number;
   slug?: string;
-  subjectId?: string | number;
   title?: string;
   name?: string;
+  cover_url?: string;
   poster?: string;
   image?: string;
   cover?: string;
   thumbnail?: string;
   rating?: string | number;
+  genre?: string;
+  releaseDate?: string;
   episode?: string | number;
   status?: string;
   quality?: string;
@@ -57,14 +61,14 @@ export default async function IndocastPage({
         const json = JSON.parse(text);
         const list = Array.isArray(json)
           ? json
+          : Array.isArray(json?.data?.hero_banners)
+          ? json.data.hero_banners
           : Array.isArray(json?.data)
           ? json.data
           : Array.isArray(json?.data?.items)
           ? json.data.items
           : Array.isArray(json?.data?.list)
           ? json.data.list
-          : Array.isArray(json?.data?.dramas)
-          ? json.data.dramas
           : Array.isArray(json?.data?.subjectList)
           ? json.data.subjectList
           : Array.isArray(json?.results)
@@ -84,7 +88,7 @@ export default async function IndocastPage({
   return (
     <div className="min-h-screen bg-[#0b0b12] text-white px-4 py-8 pt-24 max-w-7xl mx-auto">
       <div className="mb-5">
-        <h1 className="text-2xl font-bold">Indocast — DrakorID &amp; Filmbox</h1>
+        <h1 className="text-2xl font-bold">Indocast — Filmbox &amp; DrakorID</h1>
         <p className="text-sm text-gray-400">
           Sumber gratis dari Indocast API (cache 1 jam)
         </p>
@@ -130,13 +134,23 @@ export default async function IndocastPage({
           {items.map((item, idx) => {
             const title = item.title || item.name || `Judul ${idx + 1}`;
             const poster =
-              item.poster || item.image || item.cover || item.thumbnail || "";
+              item.cover_url ||
+              item.poster ||
+              item.image ||
+              item.cover ||
+              item.thumbnail ||
+              "";
             const badge =
-              item.episode || item.quality || item.status || item.year || "";
+              item.releaseDate?.slice(0, 4) ||
+              item.episode ||
+              item.quality ||
+              item.status ||
+              item.year ||
+              "";
 
             return (
               <div
-                key={`${activeTab.id}-${item.slug || item.id || item.subjectId || idx}`}
+                key={`${activeTab.id}-${item.subjectId || item.slug || item.id || idx}`}
                 className="group bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:ring-2 hover:ring-pink-500 transition flex flex-col"
               >
                 <div className="relative aspect-[2/3] bg-white/10 overflow-hidden">
@@ -167,6 +181,11 @@ export default async function IndocastPage({
                   <h3 className="text-sm font-semibold line-clamp-2 leading-snug">
                     {title}
                   </h3>
+                  {item.genre && (
+                    <p className="text-[11px] text-pink-400 mt-1 line-clamp-1">
+                      {item.genre}
+                    </p>
+                  )}
                 </div>
               </div>
             );
@@ -177,8 +196,7 @@ export default async function IndocastPage({
       {rawSample && (
         <div className="mt-6">
           <p className="text-xs text-gray-400 mb-2">
-            Struktur JSON dari Indocast (kirim tangkapan layar ini jika poster
-            belum muncul):
+            Struktur JSON dari Indocast:
           </p>
           <pre className="p-4 rounded-xl bg-white/5 border border-white/10 text-xs overflow-x-auto max-h-[60vh]">
             {JSON.stringify(rawSample, null, 2)}
