@@ -30,6 +30,7 @@ export default function DramaPlayer({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -54,19 +55,12 @@ export default function DramaPlayer({
           return;
         }
 
-        const formatted: StreamItem[] = data.streams.map((stream: any) => {
-          const reqHeaders = stream.behaviorHints?.proxyHeaders?.request || {};
-          const params = new URLSearchParams({ url: stream.url });
-          if (reqHeaders.Referer) params.set("referer", reqHeaders.Referer);
-          if (reqHeaders.Origin) params.set("origin", reqHeaders.Origin);
-
-          return {
-            name: stream.name || "Server",
-            description: stream.description || "",
-            playUrl: stream.url,
-            isHls: String(stream.url).includes(".m3u8"),
-          };
-        });
+        const formatted: StreamItem[] = data.streams.map((stream: any) => ({
+          name: stream.name || "Server",
+          description: stream.description || "",
+          playUrl: stream.url,
+          isHls: String(stream.url).includes(".m3u8"),
+        }));
 
         setStreams(formatted);
       } catch {
@@ -103,6 +97,18 @@ export default function DramaPlayer({
     };
   }, [streams, selectedIndex]);
 
+  const handleCopy = async () => {
+    const currentUrl = streams[selectedIndex]?.playUrl;
+    if (!currentUrl) return;
+    try {
+      await navigator.clipboard.writeText(currentUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      alert("Gagal menyalin link.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="w-full aspect-video bg-zinc-900 rounded-xl flex items-center justify-center text-zinc-400">
@@ -119,6 +125,8 @@ export default function DramaPlayer({
     );
   }
 
+  const activeStream = streams[selectedIndex];
+
   return (
     <div className="w-full space-y-4">
       <div className="w-full aspect-video bg-black rounded-xl overflow-hidden shadow-lg">
@@ -126,28 +134,4 @@ export default function DramaPlayer({
           ref={videoRef}
           controls
           playsInline
-          className="w-full h-full object-contain"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-sm text-zinc-400 font-medium">Pilih Server:</p>
-        <div className="flex flex-wrap gap-2">
-          {streams.map((stream, index) => (
-            <button
-              key={index}
-              onClick={() => setSelectedIndex(index)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                selectedIndex === index
-                  ? "bg-red-600 text-white"
-                  : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
-              }`}
-            >
-              {stream.name}
-            </button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
+          class
