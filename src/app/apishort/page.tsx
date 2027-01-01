@@ -53,20 +53,15 @@ export default async function ApiShortAllPlatformsPage({
 
   let dramas: DramaItem[] = [];
   let error = "";
+  let debugLogs: string[] = [];
 
   if (!apiKey) {
     error = "API Key NEXT_PUBLIC_APISHORT_API_KEY belum terbaca di server.";
   } else {
     const endpoints = [
-      // Format ShortMax & sejenisnya
       `https://apishort.com/v1/${activeId}/api/v1/category/1`,
       `https://apishort.com/v1/${activeId}/api/v1/popular`,
-      `https://apishort.com/v1/${activeId}/api/v1/new`,
-      `https://apishort.com/v1/${activeId}/api/v1/hot`,
-      // Format MicroDrama & sejenisnya
       `https://apishort.com/v1/${activeId}/api/${activeId}/list`,
-      `https://apishort.com/v1/${activeId}/api/${activeId}/popular`,
-      `https://apishort.com/v1/${activeId}/api/${activeId}/home`,
       `https://apishort.com/v1/${activeId}/api/list`,
     ];
 
@@ -77,8 +72,16 @@ export default async function ApiShortAllPlatformsPage({
           cache: "no-store",
         });
 
+        const text = await res.text();
         if (res.ok) {
-          const json = await res.json();
+          let json: any = null;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            debugLogs.push(`OK tapi bukan JSON: ${url} -> ${text.slice(0, 120)}`);
+            continue;
+          }
+
           const list = Array.isArray(json)
             ? json
             : Array.isArray(json?.data)
@@ -96,10 +99,16 @@ export default async function ApiShortAllPlatformsPage({
           if (list.length > 0) {
             dramas = list;
             break;
+          } else {
+            debugLogs.push(
+              `OK (200) tapi list kosong: ${url} -> keys: ${Object.keys(json || {}).join(", ")} | sample: ${text.slice(0, 180)}`
+            );
           }
+        } else {
+          debugLogs.push(`HTTP ${res.status}: ${url} -> ${text.slice(0, 120)}`);
         }
-      } catch {
-        // Lanjut coba endpoint berikutnya
+      } catch (err: any) {
+        debugLogs.push(`ERROR: ${url} -> ${err?.message}`);
       }
     }
 
@@ -118,7 +127,6 @@ export default async function ApiShortAllPlatformsPage({
         </p>
       </div>
 
-      {/* Tab Pilihan Semua Platform */}
       <div className="flex flex-wrap gap-2 mb-6">
         {PLATFORMS.map((platform) => {
           const isActive = platform.id === activeId;
@@ -148,8 +156,13 @@ export default async function ApiShortAllPlatformsPage({
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-500/20 border border-red-500/40 text-sm mb-6">
-          {error}
+        <div className="p-4 rounded-xl bg-red-500/20 border border-red-500/40 text-sm mb-4 space-y-2">
+          <p className="font-semibold">{error}</p>
+          {debugLogs.length > 0 && (
+            <pre className="text-[11px] bg-black/40 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap break-all">
+              {debugLogs.join("\n\n")}
+            </pre>
+          )}
         </div>
       )}
 
