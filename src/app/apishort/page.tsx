@@ -63,10 +63,11 @@ export default async function ApiShortPage() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
         {dramas.map((drama) => (
-          <div
-            key={drama.id}
-            className="group bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:ring-2 hover:ring-pink-500 transition flex flex-col"
-          >
+          <a
+  key={drama.id}
+  href={`/apishort/${drama.code}`}
+  className="group bg-white/5 border border-white/10 rounded-xl overflow-hidden hover:ring-2 hover:ring-pink-500 transition flex flex-col"
+>
             <div className="relative aspect-[2/3] bg-white/10 overflow-hidden">
               {drama.cover ? (
                 <img
@@ -98,7 +99,7 @@ export default async function ApiShortPage() {
                 <span>♥ {(drama.favorites / 1000).toFixed(0)}K</span>
               </div>
             </div>
-          </div>
+          </a>
         ))}
       </div>
     </div>
