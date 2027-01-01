@@ -8,23 +8,13 @@ export default function ApiShortPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const apiKey = process.env.NEXT_PUBLIC_APISHORT_API_KEY;
-    if (!apiKey) {
-      setError("API Key NEXT_PUBLIC_APISHORT_API_KEY belum terbaca.");
-      setLoading(false);
-      return;
-    }
-
-    fetch("https://apishort.com/v1/shortmax/api/v1/category/1", {
-      headers: {
-        "X-API-Key": apiKey,
-      },
-    })
+    fetch("/api/apishort")
       .then(async (res) => {
+        const json = await res.json();
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+          throw new Error(json.error || `HTTP ${res.status}`);
         }
-        return res.json();
+        return json;
       })
       .then((json) => {
         setData(json);
@@ -37,10 +27,10 @@ export default function ApiShortPage() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#0b0b12] text-white p-6 max-w-5xl mx-auto">
+    <div className="min-h-screen bg-[#0b0b12] text-white p-6 pt-24 max-w-5xl mx-auto">
       <h1 className="text-2xl font-bold mb-2">APIShort — ShortMax</h1>
       <p className="text-sm text-gray-400 mb-6">
-        Halaman uji koneksi API dari apishort.com
+        Halaman uji koneksi API dari apishort.com (via server)
       </p>
 
       {loading && <p className="text-sm text-gray-300">Memuat data...</p>}
