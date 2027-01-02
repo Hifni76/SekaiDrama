@@ -6,9 +6,12 @@ import { usePineDramaDetail, usePineDramaEpisode } from "@/hooks/usePineDrama";
 import { useLanguage } from "@/hooks/useLanguage";
 import { getTranslations } from "@/lib/i18n";
 import { ChevronLeft, ChevronRight, Loader2, List, AlertCircle } from "lucide-react";
-import Link from "next/link";
 import { getWatchSession, updateWatchSession } from "@/lib/watch-session";
 import { SafeRouteTrigger } from "@/components/ProtectedElements";
+
+const WORKER_PROXY = "https://dramaqu-proxy1.hifnigb11.workers.dev";
+const toProxyUrl = (url: string) =>
+  url ? `${WORKER_PROXY}/?url=${encodeURIComponent(url)}` : "";
 
 export default function PineDramaWatchPage() {
   const params = useParams<{ collectionId: string; episodeNumber: string }>();
@@ -42,11 +45,12 @@ export default function PineDramaWatchPage() {
   // Fetch current episode data
   const { data: episodeData, isLoading: episodeLoading } = usePineDramaEpisode(collectionId, currentEpisode);
 
-  // Determine video URL: best_url first, fallback to indo_hd_cdn_urls
-  const videoUrl = episodeData?.best_url
+  // Determine video URL & route through Cloudflare Worker proxy
+  const rawVideoUrl = episodeData?.best_url
     || episodeData?.main?.indo_hd_cdn_urls?.[0]
     || episodeData?.main?.indo_cdn_urls?.[0]
     || "";
+  const videoUrl = toProxyUrl(rawVideoUrl);
 
   // Reset video state on episode change
   useEffect(() => {
@@ -65,7 +69,6 @@ export default function PineDramaWatchPage() {
     const video = videoRef.current;
     lastLoadedUrl.current = videoUrl;
 
-    // Just set src — do NOT call video.load() to avoid exiting fullscreen
     video.src = videoUrl;
     video.play().catch(() => {});
 
@@ -73,8 +76,8 @@ export default function PineDramaWatchPage() {
       setVideoReady(true);
     };
     const onError = () => {
-      // Try fallback URL if best_url failed
-      const fallback = episodeData?.main?.indo_hd_cdn_urls?.[0];
+      const rawFallback = episodeData?.main?.indo_hd_cdn_urls?.[0];
+      const fallback = rawFallback ? toProxyUrl(rawFallback) : "";
       if (fallback && video.src !== fallback) {
         lastLoadedUrl.current = fallback;
         video.src = fallback;
@@ -91,7 +94,7 @@ export default function PineDramaWatchPage() {
       video.removeEventListener("canplay", onCanPlay);
       video.removeEventListener("error", onError);
     };
-  }, [videoUrl]);
+  }, [videoUrl, episodeData]);
 
   const handleEpisodeChange = useCallback((ep: number) => {
     if (ep < 1 || ep > totalEpisodes) return;
@@ -104,7 +107,7 @@ export default function PineDramaWatchPage() {
     window.history.pushState({ path: newUrl }, "", newUrl);
 
     setShowEpisodeList(false);
-  }, [totalEpisodes, collectionId]);
+  }, [totalEpisodes, collectionId, currentToken]);
 
   const handleVideoEnded = useCallback(() => {
     if (currentEpisode < totalEpisodes) {
